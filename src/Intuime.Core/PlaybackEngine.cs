@@ -33,6 +33,8 @@ public sealed class PlaybackEngine
     public Scene? Current => SceneFor(_focusScreen);
     public string? ScrollTargetId { get; private set; }
 
+    public bool ScrollEnabled => Live.ScrollSelection;
+
     /// <summary>The scene that was showing before the latest scene change. Back uses this to return from a web page.</summary>
     public string? CameFromSceneId { get; private set; }
 
@@ -130,7 +132,7 @@ public sealed class PlaybackEngine
 
     public void Scroll(int steps, int screen)
     {
-        if (steps == 0)
+        if (steps == 0 || !ScrollEnabled)
             return;
         if (_showing.ContainsKey(screen))
             _focusScreen = screen;
@@ -162,6 +164,8 @@ public sealed class PlaybackEngine
 
     public void PressScrollTarget(int screen, bool fromOsc)
     {
+        if (!ScrollEnabled)
+            return;
         if (_showing.ContainsKey(screen))
             _focusScreen = screen;
         var choices = ScrollChoices();
@@ -402,7 +406,7 @@ public sealed class PlaybackEngine
         }
         if (SceneFor(screen)?.Id == sceneId)
         {
-            ScrollTargetId = ScrollChoices().FirstOrDefault()?.Id;
+            ScrollTargetId = ScrollEnabled ? ScrollChoices().FirstOrDefault()?.Id : null;
             Changed?.Invoke();
             EmitOsc(destination.OscAddress, number: 1, automatic: true);
         }

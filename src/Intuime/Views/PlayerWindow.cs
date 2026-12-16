@@ -60,6 +60,8 @@ public sealed class PlayerWindow : Window
     private readonly Dictionary<string, Host> _hosts = new();
     private double _fade;
     private double _hintAge;
+    private const long WheelStepMilliseconds = 350;
+    private long _lastWheelStep = long.MinValue / 2;
 
     public PlayerWindow(PlaybackEngine engine, string assetRoot, bool fullscreen, int screen, bool ownsClock)
     {
@@ -95,7 +97,9 @@ public sealed class PlayerWindow : Window
         _scaler.Child = _surface;
         _hint = new TextBlock
         {
-            Text = "Esc exits    ·    mouse wheel moves the orange outline    ·    Enter presses it",
+            Text = _engine.ScrollEnabled
+                ? "Esc exits    ·    mouse wheel moves the orange outline    ·    Enter presses it"
+                : "Esc exits",
             Foreground = Brushes.White,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Top,
@@ -247,7 +251,13 @@ public sealed class PlayerWindow : Window
 
     public void PressKey(string key) => _engine.KeyPressed(key, _screen);
 
-    public void PressHighlighted() => _engine.PressScrollTarget(_screen, fromOsc: false);
+    public bool PressHighlighted()
+    {
+        if (!_engine.ScrollEnabled)
+            return false;
+        _engine.PressScrollTarget(_screen, fromOsc: false);
+        return true;
+    }
 
     public void ShowOscProblem()
     {
@@ -1353,7 +1363,7 @@ public sealed class PlayerWindow : Window
             e.Handled = true;
             return;
         }
-        if (e.Key is Key.Enter or Key.Space)
+        if (e.Key is Key.Enter or Key.Space && _engine.ScrollEnabled)
         {
             _engine.PressScrollTarget(_screen, fromOsc: false);
             e.Handled = true;
@@ -1365,13 +1375,19 @@ public sealed class PlayerWindow : Window
 
     private void OnWheel(object? sender, PointerWheelEventArgs e)
     {
+        if (!_engine.ScrollEnabled)
+            return;
         if (!ReferenceEquals(sender, _buttonsWindow) && _page.IsVisible && _page.Bounds.Contains(e.GetPosition(_page)))
             return;
         var delta = Math.Abs(e.Delta.Y) >= 0.01 ? e.Delta.Y : e.Delta.X;
         if (Math.Abs(delta) < 0.01)
             return;
-        _engine.Scroll(delta > 0 ? -1 : 1, _screen);
         e.Handled = true;
+        var now = Environment.TickCount64;
+        if (now - _lastWheelStep < WheelStepMilliseconds)
+            return;
+        _lastWheelStep = now;
+        _engine.Scroll(delta > 0 ? -1 : 1, _screen);
     }
 
     private void DisposeHosts()

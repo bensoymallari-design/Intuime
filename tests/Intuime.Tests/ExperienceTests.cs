@@ -1138,6 +1138,45 @@ public class ExperienceTests
     }
 
     [Fact]
+    public void Scroll_selection_can_be_turned_off()
+    {
+        var first = ElementFactory.Create(ElementKind.Button, 40, 40, 0, 1);
+        first.Id = "first";
+        first.Interactions.Add(new Interaction
+        {
+            Trigger = TriggerKind.Tap,
+            Actions = { new ExperienceAction { Kind = ActionKind.SetVariable, VariableName = "picked", VariableValue = "first" } }
+        });
+        var second = ElementFactory.Create(ElementKind.Button, 40, 200, 0, 1);
+        second.Id = "second";
+        var document = new ExperienceDocument
+        {
+            StartSceneId = "home",
+            ScrollSelection = false,
+            Variables = { new ExperienceVariable { Name = "picked", Value = "" } },
+            Scenes = { new Scene { Id = "home", Name = "Home", Elements = { first, second } } }
+        };
+        var engine = new PlaybackEngine(document);
+        engine.Start();
+
+        Assert.False(engine.ScrollEnabled);
+        Assert.Null(engine.ScrollTargetId);
+        engine.Scroll(1);
+        engine.ReceiveOsc(new OscMessage { Address = "/scroll", Number = 1, Integer = true });
+        Assert.Null(engine.ScrollTargetId);
+        engine.PressScrollTarget(0, fromOsc: false);
+        engine.ReceiveOsc(new OscMessage { Address = "/press", Number = 1, Integer = true });
+        Assert.Equal("", TextTemplates.Get(engine.Live, "picked"));
+
+        engine.PointerUp("first");
+        Assert.Equal("first", TextTemplates.Get(engine.Live, "picked"));
+
+        var clone = ProjectStore.Clone(document);
+        Assert.False(clone.ScrollSelection);
+        Assert.True(new ExperienceDocument().ScrollSelection);
+    }
+
+    [Fact]
     public void Built_in_background_is_a_known_looping_design()
     {
         Assert.Equal(0, BuiltInBackgrounds.Phase(0, 8));

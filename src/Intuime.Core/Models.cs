@@ -77,6 +77,7 @@ public sealed class ExperienceDocument
     public int OscListenPort { get; set; } = 8000;
     public string OscSendHost { get; set; } = "127.0.0.1";
     public int OscSendPort { get; set; } = 9000;
+    public bool ScrollSelection { get; set; } = true;
     public List<ExperienceVariable> Variables { get; set; } = new();
     public List<Interaction> Interactions { get; set; } = new();
     public List<Scene> Scenes { get; set; } = new();

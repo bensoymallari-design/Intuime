@@ -370,8 +370,8 @@ public partial class ComposerWindow : Window
         var player = _players.FirstOrDefault(item => item.IsVisible);
         if (player == null)
             return;
-        player.PressHighlighted();
-        e.Handled = true;
+        if (player.PressHighlighted())
+            e.Handled = true;
     }
 
     private async void OnKeyDown(object? sender, KeyEventArgs e)
