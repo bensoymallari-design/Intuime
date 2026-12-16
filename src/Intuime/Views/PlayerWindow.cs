@@ -60,6 +60,8 @@ public sealed class PlayerWindow : Window
     private readonly Dictionary<string, Host> _hosts = new();
     private double _fade;
     private double _hintAge;
+    private const long WheelStepMilliseconds = 350;
+    private long _lastWheelStep = long.MinValue / 2;
 
     public PlayerWindow(PlaybackEngine engine, string assetRoot, bool fullscreen, int screen, bool ownsClock)
     {
@@ -1380,8 +1382,12 @@ public sealed class PlayerWindow : Window
         var delta = Math.Abs(e.Delta.Y) >= 0.01 ? e.Delta.Y : e.Delta.X;
         if (Math.Abs(delta) < 0.01)
             return;
-        _engine.Scroll(delta > 0 ? -1 : 1, _screen);
         e.Handled = true;
+        var now = Environment.TickCount64;
+        if (now - _lastWheelStep < WheelStepMilliseconds)
+            return;
+        _lastWheelStep = now;
+        _engine.Scroll(delta > 0 ? -1 : 1, _screen);
     }
 
     private void DisposeHosts()
