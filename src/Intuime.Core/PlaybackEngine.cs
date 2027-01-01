@@ -289,6 +289,7 @@ public sealed class PlaybackEngine
         if (screen >= 0 && _showing.ContainsKey(screen))
             _focusScreen = screen;
         NotifyActivity();
+        var bound = KeyWasBound(key);
         var scene = Current;
         if (scene != null)
         {
@@ -301,7 +302,20 @@ public sealed class PlaybackEngine
             }
         }
         Run(Live.Interactions, TriggerKind.Key, null, key);
+        if (!bound)
+            StepShownPresentation(key);
         Changed?.Invoke();
+    }
+
+    public void StepPresentation(string elementId, int delta)
+    {
+        if (!FocusElement(elementId, out var element) || element == null || !element.IsVisible)
+            return;
+        if (element.Kind != ElementKind.Presentation)
+            return;
+        NotifyActivity();
+        if (Presentations.Step(element, delta))
+            Changed?.Invoke();
     }
 
     public void SelectDataItem(string elementId, int index)
@@ -418,7 +432,7 @@ public sealed class PlaybackEngine
         if (scene == null)
             return new List<SceneElement>();
         return scene.Elements
-            .Where(element => element.IsVisible && ElementFactory.CapturesPointer(element))
+            .Where(element => element.IsVisible && element.Kind != ElementKind.Presentation && ElementFactory.CapturesPointer(element))
             .OrderBy(element => element.Y)
             .ThenBy(element => element.X)
             .ThenBy(element => element.Z)
@@ -989,6 +1003,32 @@ public sealed class PlaybackEngine
 
     private static IEnumerable<Interaction> Enumerate(Scene scene) =>
         scene.Interactions.Concat(scene.Elements.SelectMany(e => e.Interactions));
+
+    private bool KeyWasBound(string key)
+    {
+        bool Matches(Interaction interaction) =>
+            interaction.Trigger == TriggerKind.Key &&
+            string.Equals(interaction.Key?.Trim(), key, StringComparison.OrdinalIgnoreCase);
+
+        if (Live.Interactions.Any(Matches))
+            return true;
+        var scene = Current;
+        if (scene == null)
+            return false;
+        if (scene.Interactions.Any(Matches))
+            return true;
+        return scene.Elements.Any(element => element.IsVisible && element.Interactions.Any(Matches));
+    }
+
+    private void StepShownPresentation(string key)
+    {
+        var delta = Presentations.KeyDelta(key);
+        if (delta == 0)
+            return;
+        var presentation = Presentations.Frontmost(Current);
+        if (presentation != null)
+            Presentations.Step(presentation, delta);
+    }
 
     private static List<string> Lines(string text) =>
         text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();

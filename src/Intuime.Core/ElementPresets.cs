@@ -30,6 +30,7 @@ public static class ElementPresets
         ElementKind.Audio => AudioPresets,
         ElementKind.DataList => DataListPresets,
         ElementKind.Counter => CounterPresets,
+        ElementKind.Presentation => PresentationPresets,
         _ => Array.Empty<ElementPreset>()
     };
 
@@ -155,6 +156,15 @@ public static class ElementPresets
         Counter("Plain", "#142433", "#F4F7FB", 16, 360, 96)
     };
 
+    private static readonly ElementPreset[] PresentationPresets =
+    {
+        Deck("Full screen", 1760, 900, 8, "#071018"),
+        Deck("Wide stage", 1280, 720, 16, "#071018"),
+        Deck("Portrait", 540, 860, 16, "#10202C"),
+        Deck("Framed", 960, 540, 18, "#121C28", "#E7A23A"),
+        Deck("Plain", 960, 540, 12, "#071018", "#2A3544")
+    };
+
     private static ElementPreset Button(string name, string sample, string fill, string foreground, double radius, double width, double height, bool shadow = false, string? stroke = null) =>
         new(name, sample, element =>
         {
@@ -263,5 +273,18 @@ public static class ElementPresets
             element.Height = height;
             element.FontWeight = "Bold";
             element.FontSize = 36;
+        });
+
+    private static ElementPreset Deck(string name, double width, double height, double radius, string fill, string? stroke = null) =>
+        new(name, name, element =>
+        {
+            element.Width = width;
+            element.Height = height;
+            element.CornerRadius = radius;
+            element.Fill = fill;
+            element.Stroke = stroke ?? "#2A3544";
+            element.StrokeThickness = 2;
+            element.ShowControls = true;
+            element.Stretch = "Uniform";
         });
 }

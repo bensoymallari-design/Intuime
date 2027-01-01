@@ -102,6 +102,8 @@ public static class ProjectStore
                 element.Opacity = Math.Clamp(element.Opacity, 0, 1);
                 if (element.Width < 8) element.Width = 8;
                 if (element.Height < 8) element.Height = 8;
+                element.Slides ??= new();
+                element.SlideIndex = 0;
                 foreach (var interaction in element.Interactions)
                     Repair(interaction, seen);
             }
@@ -140,6 +142,11 @@ public static class ProjectStore
             {
                 if (!string.IsNullOrWhiteSpace(element.Source))
                     yield return element.Source;
+                foreach (var slide in element.Slides)
+                {
+                    if (!string.IsNullOrWhiteSpace(slide))
+                        yield return slide;
+                }
             }
         }
     }
