@@ -39,7 +39,9 @@ public static class PresentationImport
             element.Source = imported;
             element.Slides = slides;
             element.SlideIndex = 0;
-            element.Name = string.IsNullOrWhiteSpace(element.Name) || element.Name.StartsWith("Presentation", StringComparison.Ordinal)
+            element.Name = string.IsNullOrWhiteSpace(element.Name)
+                || element.Name.StartsWith("Presentation", StringComparison.Ordinal)
+                || element.Name.StartsWith("PowerPoint", StringComparison.Ordinal)
                 ? stem
                 : element.Name;
         }

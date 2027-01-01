@@ -511,7 +511,7 @@ public static class Labels
         ElementKind.WebLink => "Web link",
         ElementKind.DataList => "Data list",
         ElementKind.Icon => "Icon",
-        ElementKind.Presentation => "Presentation",
+        ElementKind.Presentation => "PowerPoint",
         _ => kind.ToString()
     };
 }
