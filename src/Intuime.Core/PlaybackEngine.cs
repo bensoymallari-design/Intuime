@@ -638,6 +638,12 @@ public sealed class PlaybackEngine
             case ActionKind.PreviousScene:
                 MoveScene(-1);
                 return true;
+            case ActionKind.NextSlide:
+                StepSlide(action.TargetId, 1);
+                return false;
+            case ActionKind.PreviousSlide:
+                StepSlide(action.TargetId, -1);
+                return false;
             case ActionKind.RestartExperience:
                 Restart();
                 return true;
@@ -1025,9 +1031,21 @@ public sealed class PlaybackEngine
         var delta = Presentations.KeyDelta(key);
         if (delta == 0)
             return;
-        var presentation = Presentations.Frontmost(Current);
+        var presentation = Presentations.Frontmost(Current)
+            ?? Showing().Where(scene => scene != Current).Select(Presentations.Frontmost).FirstOrDefault(item => item != null);
         if (presentation != null)
             Presentations.Step(presentation, delta);
+    }
+
+    private void StepSlide(string targetId, int delta)
+    {
+        var presentation = string.IsNullOrWhiteSpace(targetId)
+            ? Presentations.Frontmost(Current)
+                ?? Showing().Select(Presentations.Frontmost).FirstOrDefault(item => item != null)
+            : Find(targetId);
+        if (presentation == null || presentation.Kind != ElementKind.Presentation || !presentation.IsVisible)
+            return;
+        Presentations.Step(presentation, delta);
     }
 
     private static List<string> Lines(string text) =>

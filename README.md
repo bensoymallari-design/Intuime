@@ -8,6 +8,8 @@ The gallery sample opens on first launch. Tap through it with Preview, or press 
 
 Drop a `.ppt` or `.pptx` file on the canvas, or insert Presentation and choose the file. Intuime turns the slides into pictures. In Play, tap Previous or Next, or press Left and Right.
 
+To keep the slides on the extended screen, put the presentation on a scene set to Extended screen, and put buttons on the main screen. On each button, add Next slide or Previous slide and choose that presentation.
+
 ## What you can build
 
 - Scenes at any resolution, including 1920×1080 and portrait 1080×1920

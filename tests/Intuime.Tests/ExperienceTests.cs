@@ -1332,6 +1332,52 @@ public class ExperienceTests
     }
 
     [Fact]
+    public void Main_screen_button_moves_a_presentation_on_the_extended_screen()
+    {
+        var deck = ElementFactory.Create(ElementKind.Presentation, 40, 40, 1, 1);
+        deck.Id = "deck";
+        deck.Slides.AddRange(new[] { "assets/one.png", "assets/two.png", "assets/three.png" });
+        var next = ElementFactory.Create(ElementKind.Button, 40, 40, 1, 1);
+        next.Id = "next";
+        next.Interactions.Add(new Interaction
+        {
+            Id = "tap-next",
+            Trigger = TriggerKind.Tap,
+            Actions = { new ExperienceAction { Kind = ActionKind.NextSlide, TargetId = "deck" } }
+        });
+        var previous = ElementFactory.Create(ElementKind.Button, 40, 140, 2, 2);
+        previous.Id = "previous";
+        previous.Interactions.Add(new Interaction
+        {
+            Id = "tap-previous",
+            Trigger = TriggerKind.Tap,
+            Actions = { new ExperienceAction { Kind = ActionKind.PreviousSlide, TargetId = "deck" } }
+        });
+        var document = new ExperienceDocument
+        {
+            StartSceneId = "controls",
+            ScreenStarts = { new ScreenStart { Screen = 1, SceneId = "slides" } },
+            Scenes =
+            {
+                new Scene { Id = "controls", Name = "Controls", Screen = 0, Elements = { next, previous } },
+                new Scene { Id = "slides", Name = "Slides", Screen = 1, Elements = { deck } }
+            }
+        };
+        var engine = new PlaybackEngine(document);
+        engine.Start();
+        Assert.Equal("controls", engine.SceneFor(0)?.Id);
+        Assert.Equal("slides", engine.SceneFor(1)?.Id);
+        Assert.Equal("assets/one.png", Presentations.CurrentSlide(engine.SceneFor(1)!.Elements.Single()));
+        engine.PointerUp("next");
+        Assert.Equal("assets/two.png", Presentations.CurrentSlide(engine.SceneFor(1)!.Elements.Single()));
+        engine.PointerUp("next");
+        Assert.Equal("assets/three.png", Presentations.CurrentSlide(engine.SceneFor(1)!.Elements.Single()));
+        engine.PointerUp("previous");
+        Assert.Equal("assets/two.png", Presentations.CurrentSlide(engine.SceneFor(1)!.Elements.Single()));
+        Assert.Equal("controls", engine.SceneFor(0)?.Id);
+    }
+
+    [Fact]
     public void Bound_arrow_keys_keep_changing_scenes_when_a_presentation_is_open()
     {
         var deck = ElementFactory.Create(ElementKind.Presentation, 40, 40, 1, 1);
