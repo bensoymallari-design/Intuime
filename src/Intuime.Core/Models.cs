@@ -16,7 +16,8 @@ public enum ElementKind
     Audio,
     DataList,
     Counter,
-    Icon
+    Icon,
+    Presentation
 }
 
 public enum TriggerKind
@@ -347,6 +348,7 @@ public sealed class SceneElement
     public string TextAlign { get; set; } = "Left";
     public string VerticalAlign { get; set; } = "Center";
     public string Source { get; set; } = "";
+    public List<string> Slides { get; set; } = new();
     public string Icon { get; set; } = "";
     public string Url { get; set; } = "";
     public string Stretch { get; set; } = "Uniform";
@@ -368,6 +370,9 @@ public sealed class SceneElement
     public string Motion { get; set; } = "";
     public string OscAddress { get; set; } = "";
     public List<Interaction> Interactions { get; set; } = new();
+
+    [JsonIgnore]
+    public int SlideIndex { get; set; }
 
     [JsonIgnore]
     public bool IsPlaying { get; set; }
@@ -502,6 +507,7 @@ public static class Labels
         ElementKind.WebLink => "Web link",
         ElementKind.DataList => "Data list",
         ElementKind.Icon => "Icon",
+        ElementKind.Presentation => "Presentation",
         _ => kind.ToString()
     };
 }

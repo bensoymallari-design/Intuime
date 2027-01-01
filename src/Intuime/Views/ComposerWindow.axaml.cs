@@ -8,6 +8,7 @@ using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Intuime.Core;
+using Intuime.Presentation;
 using Intuime.Rendering;
 
 namespace Intuime.Views;
@@ -33,7 +34,7 @@ public partial class ComposerWindow : Window
     {
         InitializeComponent();
         AddHandler(KeyDownEvent, OnPlayerKey, RoutingStrategies.Tunnel);
-        _inspector = new InspectorPanel(BrowseAsset);
+        _inspector = new InspectorPanel(BrowseAsset, AttachPresentation);
         InspectorHost.Content = _inspector;
         _inspector.PinnedEffectChanged += () =>
         {
@@ -132,7 +133,7 @@ public partial class ComposerWindow : Window
         foreach (var item in ElementFactory.Catalog)
         {
             var kind = item.Kind;
-            flyout.Items.Add(InsertDesigns.KindMenu(kind, item.Label, preset => _session.AddElement(kind, preset)));
+            flyout.Items.Add(InsertDesigns.KindMenu(kind, item.Label, preset => _ = InsertKind(kind, preset)));
         }
         flyout.Items.Add(InsertDesigns.IconMenu(id => _session.AddIcon(id)));
         button.Flyout = flyout;
@@ -214,8 +215,8 @@ public partial class ComposerWindow : Window
             };
             ToolTip.SetTip(button, item.Blurb + "  ·  hover for designs");
             var kind = item.Kind;
-            button.Click += (_, _) => _session.AddElement(kind);
-            InsertDesigns.ShowOnHover(button, kind, preset => _session.AddElement(kind, preset));
+            button.Click += async (_, _) => await InsertKind(kind, null);
+            InsertDesigns.ShowOnHover(button, kind, preset => _ = InsertKind(kind, preset));
             InsertPanel.Children.Add(button);
         }
     }
@@ -503,6 +504,13 @@ public partial class ComposerWindow : Window
             var path = file.TryGetLocalPath();
             if (path == null)
                 continue;
+            if (Presentations.IsDeck(path))
+            {
+                var deck = ElementFactory.Create(ElementKind.Presentation, 80, 80, 0, _session.ActiveScene?.Elements.Count + 1 ?? 1);
+                _session.AddElement(deck);
+                await AttachPresentation(deck, path);
+                continue;
+            }
             var extension = Path.GetExtension(path).ToLowerInvariant();
             var kind = extension switch
             {
@@ -517,7 +525,6 @@ public partial class ComposerWindow : Window
             element.Source = AssetFiles.Import(_session.AssetRoot, path);
             _session.AddElement(element);
         }
-        await Task.CompletedTask;
     }
 
     private void OnAddScene(object? sender, RoutedEventArgs e) => _session.AddScene();
@@ -652,6 +659,48 @@ public partial class ComposerWindow : Window
         }
     }
 
+    private async Task InsertKind(ElementKind kind, ElementPreset? preset)
+    {
+        var element = preset == null ? _session.AddElement(kind) : _session.AddElement(kind, preset);
+        if (kind == ElementKind.Presentation)
+            await AttachPresentation(element);
+    }
+
+    private async Task AttachPresentation(SceneElement element) =>
+        await AttachPresentation(element, null);
+
+    private async Task AttachPresentation(SceneElement element, string? chosen)
+    {
+        var path = chosen;
+        if (path == null)
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Choose a PowerPoint file",
+                AllowMultiple = false,
+                FileTypeFilter = new[]
+                {
+                    new FilePickerFileType("PowerPoint") { Patterns = new[] { "*.ppt", "*.pptx", "*.pptm" } }
+                }
+            });
+            path = files.FirstOrDefault()?.TryGetLocalPath();
+        }
+        if (path == null)
+            return;
+        StatusLabel.Text = "Preparing PowerPoint slides…";
+        try
+        {
+            await PresentationImport.AttachAsync(element, _session.AssetRoot, path);
+            _session.Commit(structure: true);
+            SetStatus();
+        }
+        catch (Exception ex)
+        {
+            SetStatus();
+            await Dialogs.Alert(this, "Could not open presentation", ex.Message);
+        }
+    }
+
     private async Task<string?> BrowseAsset(string kind)
     {
         var patterns = kind switch
@@ -689,7 +738,7 @@ public partial class ComposerWindow : Window
     private async Task Shortcuts()
     {
         await Dialogs.Alert(this, "Shortcuts",
-            "Ctrl+N new\nCtrl+O open\nCtrl+S save\nCtrl+Z undo    Ctrl+Y redo\nCtrl+D duplicate    Delete remove\nCtrl+C copy    Ctrl+V paste    Ctrl+A select all\nArrow keys nudge    Shift+arrow nudges farther\nCtrl+wheel zooms\nF5 preview    Shift+F5 full screen\n\nIn the player: Esc exits, F11 full screen, Left and Right change scene.");
+            "Ctrl+N new\nCtrl+O open\nCtrl+S save\nCtrl+Z undo    Ctrl+Y redo\nCtrl+D duplicate    Delete remove\nCtrl+C copy    Ctrl+V paste    Ctrl+A select all\nArrow keys nudge    Shift+arrow nudges farther\nCtrl+wheel zooms\nF5 preview    Shift+F5 full screen\n\nIn the player: Esc exits, F11 full screen, Left and Right change scene, or move through a presentation when those keys are free.");
     }
 
     protected override async void OnClosing(WindowClosingEventArgs e)

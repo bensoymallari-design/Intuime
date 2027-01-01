@@ -64,7 +64,11 @@ public static class AssetFiles
             foreach (var layer in scene.Backgrounds)
                 layer.Source = Relocate(layer.Source, fromRoot, toRoot);
             foreach (var element in scene.Elements)
+            {
                 element.Source = Relocate(element.Source, fromRoot, toRoot);
+                for (var index = 0; index < element.Slides.Count; index++)
+                    element.Slides[index] = Relocate(element.Slides[index], fromRoot, toRoot);
+            }
         }
     }
 

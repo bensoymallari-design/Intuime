@@ -13,13 +13,15 @@ namespace Intuime.Views;
 public sealed class InspectorPanel : StackPanel
 {
     private readonly Func<string, Task<string?>> _browse;
+    private readonly Func<SceneElement, Task>? _attachPresentation;
     private EditorSession? _session;
     private string _tab = "properties";
     private bool _building;
 
-    public InspectorPanel(Func<string, Task<string?>> browse)
+    public InspectorPanel(Func<string, Task<string?>> browse, Func<SceneElement, Task>? attachPresentation = null)
     {
         _browse = browse;
+        _attachPresentation = attachPresentation;
         Spacing = 10;
     }
 
@@ -151,7 +153,7 @@ public sealed class InspectorPanel : StackPanel
         }
         if (element.Kind == ElementKind.Icon)
             BuildIconChoice(element, session);
-        if (element.Kind == ElementKind.Image)
+        if (element.Kind is ElementKind.Image or ElementKind.Presentation)
             Choice("Fit", new[] { "Uniform", "UniformToFill", "Fill" }, element.Stretch, value => element.Stretch = value);
         if (element.Kind is ElementKind.Image or ElementKind.Video or ElementKind.Audio)
         {
@@ -165,6 +167,20 @@ public sealed class InspectorPanel : StackPanel
                 element.Source = path;
                 session.Commit();
             });
+        }
+        if (element.Kind == ElementKind.Presentation)
+        {
+            Text("File", element.Source, value => element.Source = value);
+            Note(Presentations.Count(element) == 0
+                ? "Choose a PowerPoint file. Intuime turns each slide into a picture the player can show."
+                : Presentations.Count(element) + " slides. In Play, use Previous and Next, or the Left and Right keys.");
+            Browse("Choose PowerPoint", async () =>
+            {
+                if (_attachPresentation == null)
+                    return;
+                await _attachPresentation(element);
+            });
+            Check("Next and previous", element.ShowControls, value => element.ShowControls = value);
         }
         if (element.Kind is ElementKind.Video or ElementKind.Audio)
         {

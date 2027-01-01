@@ -1279,4 +1279,272 @@ public class ExperienceTests
         var repaired = ProjectStore.Clone(new ExperienceDocument { Scenes = { new Scene { Id = "room", Elements = { saved } } } }).Scenes.Single();
         Assert.Equal(BuiltInIcons.DefaultId, repaired.Elements.Single().Icon);
     }
+
+    [Fact]
+    public void Presentation_steps_forward_and_back_and_stops_at_the_ends()
+    {
+        var deck = ElementFactory.Create(ElementKind.Presentation, 0, 0, 0, 1);
+        deck.Slides.AddRange(new[] { "assets/one.png", "assets/two.png", "assets/three.png" });
+        Assert.Equal("assets/one.png", Presentations.CurrentSlide(deck));
+        Assert.True(Presentations.Step(deck, 1));
+        Assert.Equal("assets/two.png", Presentations.CurrentSlide(deck));
+        Assert.True(Presentations.Step(deck, 1));
+        Assert.False(Presentations.Step(deck, 1));
+        Assert.Equal("3 / 3", Presentations.Caption(deck));
+        Assert.True(Presentations.Step(deck, -1));
+        Assert.Equal("assets/two.png", Presentations.CurrentSlide(deck));
+        Assert.True(ElementFactory.CapturesPointer(deck));
+
+        var saved = ProjectStore.Clone(deck);
+        Assert.Equal(3, saved.Slides.Count);
+        Assert.Equal(0, saved.SlideIndex);
+        Assert.Contains("assets/two.png", ProjectStore.EnumerateAssets(new ExperienceDocument
+        {
+            Scenes = { new Scene { Id = "room", Elements = { deck } } }
+        }));
+    }
+
+    [Fact]
+    public void Player_moves_presentation_slides_with_keys_and_buttons()
+    {
+        var deck = ElementFactory.Create(ElementKind.Presentation, 40, 40, 1, 1);
+        deck.Id = "deck";
+        deck.Slides.AddRange(new[] { "assets/one.png", "assets/two.png" });
+        var document = new ExperienceDocument
+        {
+            StartSceneId = "talk",
+            Scenes =
+            {
+                new Scene { Id = "talk", Name = "Talk", Elements = { deck } }
+            }
+        };
+        var engine = new PlaybackEngine(document);
+        engine.Start();
+        Assert.Equal("assets/one.png", Presentations.CurrentSlide(engine.Current!.Elements.Single()));
+        engine.KeyPressed("Right", 0);
+        Assert.Equal("assets/two.png", Presentations.CurrentSlide(engine.Current!.Elements.Single()));
+        engine.StepPresentation("deck", -1);
+        Assert.Equal("assets/one.png", Presentations.CurrentSlide(engine.Current!.Elements.Single()));
+        engine.KeyPressed("Left", 0);
+        Assert.Equal("assets/one.png", Presentations.CurrentSlide(engine.Current!.Elements.Single()));
+        engine.Scroll(1);
+        Assert.Null(engine.ScrollTargetId);
+    }
+
+    [Fact]
+    public void Bound_arrow_keys_keep_changing_scenes_when_a_presentation_is_open()
+    {
+        var deck = ElementFactory.Create(ElementKind.Presentation, 40, 40, 1, 1);
+        deck.Slides.AddRange(new[] { "assets/one.png", "assets/two.png" });
+        var document = new ExperienceDocument
+        {
+            StartSceneId = "talk",
+            Interactions =
+            {
+                new Interaction
+                {
+                    Id = "experience-next",
+                    Trigger = TriggerKind.Key,
+                    Key = "Right",
+                    Actions = { new ExperienceAction { Kind = ActionKind.NextScene } }
+                }
+            },
+            Scenes =
+            {
+                new Scene { Id = "talk", Name = "Talk", Elements = { deck } },
+                new Scene { Id = "done", Name = "Done" }
+            }
+        };
+        var engine = new PlaybackEngine(document);
+        engine.Start();
+        engine.KeyPressed("Right", 0);
+        Assert.Equal("done", engine.Current?.Id);
+    }
+
+    [Fact]
+    public void LibreOffice_turns_a_PowerPoint_file_into_slide_pictures()
+    {
+        if (!PresentationConvert.ToolsAvailable)
+            return;
+        var folder = Path.Combine(Path.GetTempPath(), "intuime-deck-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var deck = Path.Combine(folder, "talk.pptx");
+            WriteSampleDeck(deck);
+            var slides = PresentationConvert.RenderWithLibreOffice(deck, Path.Combine(folder, "out"));
+            Assert.Equal(2, slides.Count);
+            Assert.All(slides, path => Assert.True(new FileInfo(path).Length > 100));
+        }
+        finally
+        {
+            try { Directory.Delete(folder, true); } catch (Exception) { }
+        }
+    }
+
+    private static void WriteSampleDeck(string path)
+    {
+        using var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create);
+        void Write(string name, string content)
+        {
+            var entry = zip.CreateEntry(name);
+            using var writer = new StreamWriter(entry.Open());
+            writer.Write(content);
+        }
+
+        Write("[Content_Types].xml", """
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+              <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+              <Default Extension="xml" ContentType="application/xml"/>
+              <Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>
+              <Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>
+              <Override PartName="/ppt/slides/slide2.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>
+              <Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>
+              <Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>
+              <Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>
+            </Types>
+            """);
+        Write("_rels/.rels", """
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+              <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>
+            </Relationships>
+            """);
+        Write("ppt/presentation.xml", """
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+              <p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>
+              <p:sldIdLst>
+                <p:sldId id="256" r:id="rId2"/>
+                <p:sldId id="257" r:id="rId3"/>
+              </p:sldIdLst>
+              <p:sldSz cx="12192000" cy="6858000"/>
+            </p:presentation>
+            """);
+        Write("ppt/_rels/presentation.xml.rels", """
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+              <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>
+              <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/>
+              <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide2.xml"/>
+            </Relationships>
+            """);
+        Write("ppt/slides/slide1.xml", SampleSlide("1F6F8B", "FFFFFF", "Welcome slide"));
+        Write("ppt/slides/slide2.xml", SampleSlide("E7A23A", "1A1204", "Second slide"));
+        Write("ppt/slides/_rels/slide1.xml.rels", SlideRels());
+        Write("ppt/slides/_rels/slide2.xml.rels", SlideRels());
+        Write("ppt/slideLayouts/slideLayout1.xml", """
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" type="blank">
+              <p:cSld name="Blank"><p:spTree>
+                <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+                <p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>
+              </p:spTree></p:cSld>
+              <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>
+            </p:sldLayout>
+            """);
+        Write("ppt/slideLayouts/_rels/slideLayout1.xml.rels", """
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+              <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/>
+            </Relationships>
+            """);
+        Write("ppt/slideMasters/slideMaster1.xml", """
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+              <p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg>
+                <p:spTree>
+                  <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+                  <p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>
+                </p:spTree>
+              </p:cSld>
+              <p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>
+              <p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst>
+            </p:sldMaster>
+            """);
+        Write("ppt/slideMasters/_rels/slideMaster1.xml.rels", """
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+              <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
+              <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/>
+            </Relationships>
+            """);
+        Write("ppt/theme/theme1.xml", """
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Office">
+              <a:themeElements>
+                <a:clrScheme name="Office">
+                  <a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1>
+                  <a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1>
+                  <a:dk2><a:srgbClr val="1F497D"/></a:dk2>
+                  <a:lt2><a:srgbClr val="EEECE1"/></a:lt2>
+                  <a:accent1><a:srgbClr val="4F81BD"/></a:accent1>
+                  <a:accent2><a:srgbClr val="C0504D"/></a:accent2>
+                  <a:accent3><a:srgbClr val="9BBB59"/></a:accent3>
+                  <a:accent4><a:srgbClr val="8064A2"/></a:accent4>
+                  <a:accent5><a:srgbClr val="4BACC6"/></a:accent5>
+                  <a:accent6><a:srgbClr val="F79646"/></a:accent6>
+                  <a:hlink><a:srgbClr val="0000FF"/></a:hlink>
+                  <a:folHlink><a:srgbClr val="800080"/></a:folHlink>
+                </a:clrScheme>
+                <a:fontScheme name="Office">
+                  <a:majorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>
+                  <a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont>
+                </a:fontScheme>
+                <a:fmtScheme name="Office">
+                  <a:fillStyleLst>
+                    <a:solidFill><a:schemeClr val="phClr"/></a:solidFill>
+                    <a:solidFill><a:schemeClr val="phClr"/></a:solidFill>
+                    <a:solidFill><a:schemeClr val="phClr"/></a:solidFill>
+                  </a:fillStyleLst>
+                  <a:lnStyleLst>
+                    <a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:prstDash val="solid"/></a:ln>
+                    <a:ln w="25400"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:prstDash val="solid"/></a:ln>
+                    <a:ln w="38100"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:prstDash val="solid"/></a:ln>
+                  </a:lnStyleLst>
+                  <a:effectStyleLst>
+                    <a:effectStyle><a:effectLst/></a:effectStyle>
+                    <a:effectStyle><a:effectLst/></a:effectStyle>
+                    <a:effectStyle><a:effectLst/></a:effectStyle>
+                  </a:effectStyleLst>
+                  <a:bgFillStyleLst>
+                    <a:solidFill><a:schemeClr val="phClr"/></a:solidFill>
+                    <a:solidFill><a:schemeClr val="phClr"/></a:solidFill>
+                    <a:solidFill><a:schemeClr val="phClr"/></a:solidFill>
+                  </a:bgFillStyleLst>
+                </a:fmtScheme>
+              </a:themeElements>
+            </a:theme>
+            """);
+    }
+
+    private static string SampleSlide(string background, string ink, string title) => $"""
+        <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+        <p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+          <p:cSld>
+            <p:bg><p:bgPr><a:solidFill><a:srgbClr val="{background}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>
+            <p:spTree>
+              <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+              <p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>
+              <p:sp>
+                <p:nvSpPr><p:cNvPr id="2" name="Title"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+                <p:spPr><a:xfrm><a:off x="685800" y="2286000"/><a:ext cx="10820400" cy="1371600"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+                <p:txBody>
+                  <a:bodyPr/><a:lstStyle/>
+                  <a:p><a:pPr algn="ctr"/><a:r><a:rPr lang="en-US" sz="4400" b="1"><a:solidFill><a:srgbClr val="{ink}"/></a:solidFill></a:rPr><a:t>{title}</a:t></a:r></a:p>
+                </p:txBody>
+              </p:sp>
+            </p:spTree>
+          </p:cSld>
+          <p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>
+        </p:sld>
+        """;
+
+    private static string SlideRels() => """
+        <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+        <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+          <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
+        </Relationships>
+        """;
 }

@@ -6,10 +6,12 @@ It follows the same workflow as [Intuiface](https://www.intuiface.com/): a visua
 
 The gallery sample opens on first launch. Tap through it with Preview, or press Play for full screen.
 
+Drop a `.ppt` or `.pptx` file on the canvas, or insert Presentation and choose the file. Intuime turns the slides into pictures. In Play, tap Previous or Next, or press Left and Right.
+
 ## What you can build
 
 - Scenes at any resolution, including 1920×1080 and portrait 1080×1920
-- Text, images, rectangles, ellipses, buttons, invisible hotspots, clocks, web links, video, audio, data lists, and counters
+- Text, images, rectangles, ellipses, buttons, invisible hotspots, clocks, web links, video, audio, data lists, counters, and PowerPoint presentations
 - Drag, resize, snap, zoom, layers, lock, hide, align, undo, copy, and paste
 - Triggers: tap, double-tap, press, release, scene enter, scene leave, timer, and key
 - Actions: change scene, show or hide, set text, move and resize with a duration, set variables, play media, open a web page, wait, restart, or exit
@@ -44,7 +46,7 @@ dotnet run --project src/Intuime
 | --- | --- |
 | Esc | Leave the player and return to the composer |
 | F11 | Full screen |
-| Left / Right | Previous / next scene in the gallery sample |
+| Left / Right | Previous / next scene in the gallery sample. On a scene with a presentation, and no Left or Right key action, they move to the previous or next slide |
 
 In the composer, F5 previews in a window and Shift+F5 presents full screen. Ctrl+S saves, Ctrl+Z undoes, and Ctrl+mouse wheel zooms.
 

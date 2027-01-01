@@ -437,10 +437,14 @@ public sealed class SceneSurface : UserControl, ICustomHitTest
             ApplyGeometry(node, element);
             ApplyChrome(node, element);
             node.RefreshText?.Invoke();
-            if (node.Picture != null && node.ImagePath != element.Source)
+            if (node.Picture != null)
             {
-                node.ImagePath = element.Source;
-                node.Picture.Source = LoadBitmap(element.Source);
+                var path = element.Kind == ElementKind.Presentation ? Presentations.CurrentSlide(element) : element.Source;
+                if (node.ImagePath != path)
+                {
+                    node.ImagePath = path;
+                    node.Picture.Source = LoadBitmap(path);
+                }
             }
             if (element.Kind == ElementKind.DataList && node.Signature != element.Text)
             {
@@ -555,6 +559,8 @@ public sealed class SceneSurface : UserControl, ICustomHitTest
                 if (image.Source == null)
                     stack.Children.Add(MakeText(node, element, "Drop an image or use Browse"));
                 return stack;
+            case ElementKind.Presentation:
+                return PresentationBody(node, element);
             case ElementKind.DataList:
                 node.Signature = element.Text;
                 return DataListBody(element);
@@ -621,6 +627,109 @@ public sealed class SceneSurface : UserControl, ICustomHitTest
         };
         node.RefreshText();
         return new Grid { Children = { block } };
+    }
+
+    private Control PresentationBody(Node node, SceneElement element)
+    {
+        var slide = Presentations.CurrentSlide(element);
+        var image = new Image { Stretch = Painting.StretchOf(element.Stretch) };
+        node.Picture = image;
+        node.ImagePath = slide;
+        image.Source = LoadBitmap(slide);
+        var root = new Grid();
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var stage = new Grid();
+        stage.Children.Add(image);
+        var placeholder = MakeText(node, element, "Drop a PowerPoint file or use Browse");
+        placeholder.IsVisible = image.Source == null;
+        stage.Children.Add(placeholder);
+        root.Children.Add(stage);
+
+        var bar = new Grid
+        {
+            Margin = new Thickness(10, 0, 10, 10),
+            IsVisible = element.ShowControls
+        };
+        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var previous = SlideButton("Previous");
+        var next = SlideButton("Next");
+        var caption = new TextBlock
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Foreground = Painting.Brush("#F4F7FB"),
+            FontSize = 18
+        };
+        previous.Click += (_, e) =>
+        {
+            StepSlide(element.Id, -1);
+            e.Handled = true;
+        };
+        next.Click += (_, e) =>
+        {
+            StepSlide(element.Id, 1);
+            e.Handled = true;
+        };
+        previous.PointerPressed += (_, e) => e.Handled = true;
+        next.PointerPressed += (_, e) => e.Handled = true;
+        Grid.SetColumn(caption, 1);
+        Grid.SetColumn(next, 2);
+        bar.Children.Add(previous);
+        bar.Children.Add(caption);
+        bar.Children.Add(next);
+        Grid.SetRow(bar, 1);
+        root.Children.Add(bar);
+
+        var picture = node.Picture;
+        var refresh = node.RefreshText;
+        node.RefreshText = () =>
+        {
+            refresh?.Invoke();
+            var live = Lookup(element.Id) ?? element;
+            var path = Presentations.CurrentSlide(live);
+            if (picture != null && node.ImagePath != path)
+            {
+                node.ImagePath = path;
+                picture.Source = LoadBitmap(path);
+                picture.Stretch = Painting.StretchOf(live.Stretch);
+            }
+            placeholder.IsVisible = picture?.Source == null;
+            caption.Text = Presentations.Caption(live);
+            bar.IsVisible = live.ShowControls;
+            previous.IsEnabled = Presentations.Count(live) > 0 && Presentations.ClampIndex(live) > 0;
+            next.IsEnabled = Presentations.Count(live) > 0 && Presentations.ClampIndex(live) < Presentations.Count(live) - 1;
+        };
+        node.RefreshText();
+        return root;
+    }
+
+    private static Button SlideButton(string label) => new()
+    {
+        Content = label,
+        MinWidth = 120,
+        Height = 44,
+        FontSize = 18,
+        Padding = new Thickness(16, 6),
+        Background = Painting.Brush("#E7A23A"),
+        Foreground = Painting.Brush("#1A1204"),
+        CornerRadius = new CornerRadius(10)
+    };
+
+    private void StepSlide(string id, int delta)
+    {
+        if (_design)
+        {
+            var element = Lookup(id);
+            if (element == null)
+                return;
+            Presentations.Step(element, delta);
+            Sync();
+            return;
+        }
+        _engine?.StepPresentation(id, delta);
     }
 
     private Control DataListBody(SceneElement element)
@@ -1030,7 +1139,7 @@ public sealed class SceneSurface : UserControl, ICustomHitTest
             height = Math.Max(20, Snap(origin.Height - dy));
             y = origin.Y + origin.Height - height;
         }
-        if (keepAspect && origin.Height > 0 && element.Kind is ElementKind.Image or ElementKind.Video)
+        if (keepAspect && origin.Height > 0 && element.Kind is ElementKind.Image or ElementKind.Video or ElementKind.Presentation)
         {
             var ratio = origin.Width / origin.Height;
             if (handle is "e" or "w")

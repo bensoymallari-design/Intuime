@@ -15,7 +15,8 @@ public static class ElementFactory
         (ElementKind.Video, "Video", "Plays a video file in the player"),
         (ElementKind.Audio, "Audio", "Plays a sound on the player"),
         (ElementKind.DataList, "Data list", "Tap a row to set a variable"),
-        (ElementKind.Counter, "Counter", "Plus and minus for a variable")
+        (ElementKind.Counter, "Counter", "Plus and minus for a variable"),
+        (ElementKind.Presentation, "Presentation", "Upload a PowerPoint file, then play next and previous")
     };
 
     public static SceneElement Create(ElementKind kind, double x, double y, int z, int index)
@@ -145,6 +146,17 @@ public static class ElementFactory
                 element.Name = $"Icon {index}";
                 BuiltInIcons.Style(element, icon);
                 break;
+            case ElementKind.Presentation:
+                element.Width = 960;
+                element.Height = 540;
+                element.Fill = "#071018";
+                element.Foreground = "#F4F7FB";
+                element.CornerRadius = 12;
+                element.Stroke = "#2A3544";
+                element.StrokeThickness = 2;
+                element.ShowControls = true;
+                element.Stretch = "Uniform";
+                break;
         }
 
         return element;
@@ -154,7 +166,7 @@ public static class ElementFactory
     {
         if (element.Kind is ElementKind.Button or ElementKind.Hotspot or ElementKind.WebLink
             or ElementKind.DataList or ElementKind.Counter or ElementKind.Video or ElementKind.Audio
-            or ElementKind.Icon)
+            or ElementKind.Icon or ElementKind.Presentation)
             return true;
         if (!string.IsNullOrWhiteSpace(element.Url))
             return true;
