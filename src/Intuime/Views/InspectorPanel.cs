@@ -173,7 +173,7 @@ public sealed class InspectorPanel : StackPanel
             Text("File", element.Source, value => element.Source = value);
             Note(Presentations.Count(element) == 0
                 ? "Choose a PowerPoint file. Intuime turns each slide into a picture the player can show."
-                : Presentations.Count(element) + " slides. In Play, use Previous and Next, or the Left and Right keys.");
+                : Presentations.Count(element) + " slides. In Play, use Previous and Next, or the Left and Right keys. A button on another screen can do the same with Next slide or Previous slide.");
             Browse("Choose PowerPoint", async () =>
             {
                 if (_attachPresentation == null)
@@ -731,6 +731,17 @@ public sealed class InspectorPanel : StackPanel
             case ActionKind.StopMedia:
                 panel.Children.Add(ElementChoice(action, context));
                 break;
+            case ActionKind.NextSlide:
+            case ActionKind.PreviousSlide:
+                panel.Children.Add(PresentationChoice(action));
+                panel.Children.Add(new TextBlock
+                {
+                    Text = "Choose the presentation this button should move. It can be on this scene or on another screen, such as a PowerPoint on the extended screen while the buttons stay on the main screen.",
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = Painting.Brush(Painting.Muted),
+                    FontSize = 12
+                });
+                break;
             case ActionKind.PlayEffect:
                 panel.Children.Add(ElementChoice(action, context));
                 var effect = TapEffects.All.FirstOrDefault(name =>
@@ -857,6 +868,32 @@ public sealed class InspectorPanel : StackPanel
         {
             action.TargetId = value;
             _session.TouchLive();
+        });
+    }
+
+    private Control PresentationChoice(ExperienceAction action)
+    {
+        var decks = new List<(string Id, string Label)>();
+        foreach (var scene in _session?.Document.Scenes ?? new List<Scene>())
+        {
+            foreach (var element in scene.Elements.Where(item => item.Kind == ElementKind.Presentation))
+            {
+                decks.Add((element.Id, $"{element.Name} · {scene.Name} · {DisplayScreens.Name(Math.Max(0, scene.Screen))}"));
+            }
+        }
+        var ids = new List<string> { "" };
+        ids.AddRange(decks.Select(deck => deck.Id));
+        if (string.IsNullOrEmpty(action.TargetId) && decks.Count > 0)
+            action.TargetId = decks[0].Id;
+        return ChoiceControl("Presentation", ids.ToArray(), action.TargetId, id =>
+        {
+            if (string.IsNullOrEmpty(id))
+                return decks.Count == 0 ? "Add a presentation first" : "Choose a presentation";
+            return decks.FirstOrDefault(deck => deck.Id == id).Label ?? id;
+        }, value =>
+        {
+            action.TargetId = value;
+            _session?.TouchLive();
         });
     }
 
