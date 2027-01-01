@@ -13,7 +13,7 @@ public partial class App : Application
     {
         KioskWebPage.InstallGuard();
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            desktop.MainWindow = new ComposerWindow();
+            desktop.MainWindow = new ComposerWindow(desktop.Args ?? Array.Empty<string>());
 
         base.OnFrameworkInitializationCompleted();
     }

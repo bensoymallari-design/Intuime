@@ -6,6 +6,7 @@ public static class ElementFactory
     {
         (ElementKind.Text, "Text", "Titles, captions, and bound values"),
         (ElementKind.Image, "Image", "PNG, JPG, GIF, or WEBP"),
+        (ElementKind.Presentation, "PowerPoint", "Import a PowerPoint file and show its slides"),
         (ElementKind.Rectangle, "Rectangle", "Panels, cards, and bars"),
         (ElementKind.Ellipse, "Ellipse", "Circles and dots"),
         (ElementKind.Button, "Button", "A labeled tap target"),
@@ -15,8 +16,7 @@ public static class ElementFactory
         (ElementKind.Video, "Video", "Plays a video file in the player"),
         (ElementKind.Audio, "Audio", "Plays a sound on the player"),
         (ElementKind.DataList, "Data list", "Tap a row to set a variable"),
-        (ElementKind.Counter, "Counter", "Plus and minus for a variable"),
-        (ElementKind.Presentation, "Presentation", "Upload a PowerPoint file, then play next and previous")
+        (ElementKind.Counter, "Counter", "Plus and minus for a variable")
     };
 
     public static SceneElement Create(ElementKind kind, double x, double y, int z, int index)
@@ -154,7 +154,7 @@ public static class ElementFactory
                 element.CornerRadius = 12;
                 element.Stroke = "#2A3544";
                 element.StrokeThickness = 2;
-                element.ShowControls = true;
+                element.ShowControls = false;
                 element.Stretch = "Uniform";
                 break;
         }

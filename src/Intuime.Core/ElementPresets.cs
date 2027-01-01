@@ -284,7 +284,7 @@ public static class ElementPresets
             element.Fill = fill;
             element.Stroke = stroke ?? "#2A3544";
             element.StrokeThickness = 2;
-            element.ShowControls = true;
+            element.ShowControls = false;
             element.Stretch = "Uniform";
         });
 }

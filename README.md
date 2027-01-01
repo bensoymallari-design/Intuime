@@ -6,9 +6,11 @@ It follows the same workflow as [Intuiface](https://www.intuiface.com/): a visua
 
 The gallery sample opens on first launch. Tap through it with Preview, or press Play for full screen.
 
-Drop a `.ppt` or `.pptx` file on the canvas, or insert Presentation and choose the file. Intuime turns the slides into pictures. In Play, tap Previous or Next, or press Left and Right.
+Use File, Import PowerPoint, or drop a `.ppt` or `.pptx` file on the canvas. Intuime turns the slides into pictures. Place your own buttons and set them to Next slide or Previous slide. Left and Right also move slides when those keys are free.
 
-To keep the slides on the extended screen, put the presentation on a scene set to Extended screen, and put buttons on the main screen. On each button, add Next slide or Previous slide and choose that presentation.
+Save the project, then open Settings, Startup and play. Turn on Start Intuime when this computer starts, and Then play the saved project. After the computer starts, Intuime opens that saved file and plays it full screen. Esc returns to the composer.
+
+To keep the slides on the extended screen, put the PowerPoint on a scene set to Extended screen, and put buttons on the main screen. On each button, add Next slide or Previous slide and choose that PowerPoint.
 
 ## What you can build
 
@@ -48,7 +50,7 @@ dotnet run --project src/Intuime
 | --- | --- |
 | Esc | Leave the player and return to the composer |
 | F11 | Full screen |
-| Left / Right | Previous / next scene in the gallery sample. On a scene with a presentation, and no Left or Right key action, they move to the previous or next slide |
+| Left / Right | Previous / next scene in the gallery sample. On a scene with a PowerPoint, and no Left or Right key action, they move to the previous or next slide |
 
 In the composer, F5 previews in a window and Shift+F5 presents full screen. Ctrl+S saves, Ctrl+Z undoes, and Ctrl+mouse wheel zooms.
 

@@ -173,14 +173,13 @@ public sealed class InspectorPanel : StackPanel
             Text("File", element.Source, value => element.Source = value);
             Note(Presentations.Count(element) == 0
                 ? "Choose a PowerPoint file. Intuime turns each slide into a picture the player can show."
-                : Presentations.Count(element) + " slides. In Play, use Previous and Next, or the Left and Right keys. A button on another screen can do the same with Next slide or Previous slide.");
+                : Presentations.Count(element) + " slides. Add your own buttons and set them to Next slide or Previous slide. Left and Right also move slides when those keys are free.");
             Browse("Choose PowerPoint", async () =>
             {
                 if (_attachPresentation == null)
                     return;
                 await _attachPresentation(element);
             });
-            Check("Next and previous", element.ShowControls, value => element.ShowControls = value);
         }
         if (element.Kind is ElementKind.Video or ElementKind.Audio)
         {

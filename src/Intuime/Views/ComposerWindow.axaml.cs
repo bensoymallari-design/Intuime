@@ -29,9 +29,16 @@ public partial class ComposerWindow : Window
     private bool _userZoom;
     private Size _fitSize;
     private string _tab = "properties";
+    private readonly string[] _launchArgs;
+    private bool _bootPlay;
 
-    public ComposerWindow()
+    public ComposerWindow() : this(Array.Empty<string>())
     {
+    }
+
+    public ComposerWindow(string[] launchArgs)
+    {
+        _launchArgs = launchArgs ?? Array.Empty<string>();
         InitializeComponent();
         AddHandler(KeyDownEvent, OnPlayerKey, RoutingStrategies.Tunnel);
         _inspector = new InspectorPanel(BrowseAsset, AttachPresentation);
@@ -88,6 +95,7 @@ public partial class ComposerWindow : Window
         ReloadLists();
         RefreshStage(rebuildInspector: true);
         RefitIfAutomatic();
+        Opened += (_, _) => _ = PlaySavedProjectIfRequested();
     }
 
     private void BuildMenus()
@@ -97,6 +105,7 @@ public partial class ComposerWindow : Window
             ("Open    Ctrl+O", () => _ = Open()),
             ("Save    Ctrl+S", () => _ = Save()),
             ("Save as    Ctrl+Shift+S", () => _ = SaveAs()),
+            ("Import PowerPoint", () => _ = ImportPowerPoint()),
             ("Open the gallery sample", OpenSample),
             ("Exit", Close));
         Menu("Edit",
@@ -120,6 +129,8 @@ public partial class ComposerWindow : Window
         Menu("Play",
             ("Preview    F5", () => Play(false)),
             ("Full screen    Shift+F5", () => Play(true)));
+        Menu("Settings",
+            ("Startup and play", () => _ = ShowSettings()));
         Menu("Help",
             ("Shortcuts", () => _ = Shortcuts()),
             ("About Intuime", () => _ = Dialogs.Alert(this, "Intuime",
@@ -564,6 +575,188 @@ public partial class ComposerWindow : Window
             open.Close();
         _players.Clear();
         _players.AddRange(PlayerWindow.Open(ProjectStore.Clone(_session.Document), _session.AssetRoot, fullscreen, Screens));
+        foreach (var player in _players)
+        {
+            player.Closed += (_, _) =>
+            {
+                if (!_bootPlay || _players.Any(item => item.IsVisible))
+                    return;
+                _bootPlay = false;
+                WindowState = WindowState.Maximized;
+                Activate();
+            };
+        }
+    }
+
+    private async Task PlaySavedProjectIfRequested()
+    {
+        if (!LaunchRequest.WantsPlay(_launchArgs))
+            return;
+        var settings = AppSettings.Load();
+        var path = LaunchRequest.ProjectPath(_launchArgs);
+        if (string.IsNullOrWhiteSpace(path))
+            path = settings.ProjectPath;
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        {
+            await Dialogs.Alert(this, "Could not play", "Save the project first, then turn on Settings, Startup and play.");
+            return;
+        }
+        try
+        {
+            var document = ProjectStore.Load(path);
+            _session.Load(document, path, Path.GetDirectoryName(path)!, markClean: true);
+            TitleLabel.Text = document.Name;
+            SetStatus();
+            ReloadLists();
+            RefreshStage(rebuildInspector: true);
+            Fit();
+            _bootPlay = true;
+            WindowState = WindowState.Minimized;
+            Play(true);
+        }
+        catch (Exception ex)
+        {
+            _bootPlay = false;
+            WindowState = WindowState.Maximized;
+            await Dialogs.Alert(this, "Could not play", ex.Message);
+        }
+    }
+
+    private async Task ShowSettings()
+    {
+        var settings = AppSettings.Load();
+        if (string.IsNullOrWhiteSpace(settings.ProjectPath) && !string.IsNullOrEmpty(_session.FilePath))
+            settings.ProjectPath = _session.FilePath;
+
+        var start = new CheckBox { Content = "Start Intuime when this computer starts", IsChecked = settings.StartWithComputer };
+        var play = new CheckBox { Content = "Then play the saved project", IsChecked = settings.PlaySavedProjectOnBoot };
+        var pathBox = new TextBox { Text = settings.ProjectPath, Watermark = "Saved .intuime project" };
+        var useOpen = new Button { Content = "Use the open project", Classes = { "tool" } };
+        var browse = new Button { Content = "Browse", Classes = { "tool" } };
+        var save = new Button { Content = "Save", Classes = { "accent" }, MinWidth = 88 };
+        var cancel = new Button { Content = "Cancel", Classes = { "tool" }, MinWidth = 88 };
+        var note = new TextBlock
+        {
+            Text = "Save the project before you turn this on. After the computer starts, Intuime opens that file and plays it full screen. Esc leaves the player and returns to the composer.",
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = Painting.Brush(Painting.Muted)
+        };
+
+        useOpen.Click += async (_, _) =>
+        {
+            if (string.IsNullOrEmpty(_session.FilePath) || !File.Exists(_session.FilePath))
+            {
+                await Dialogs.Alert(this, "Save the project", "Save the open project first. Then use that saved file here.");
+                return;
+            }
+            if (_session.IsDirty)
+                await Write(_session.FilePath);
+            pathBox.Text = _session.FilePath;
+        };
+        browse.Click += async (_, _) =>
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Choose the saved project to play",
+                AllowMultiple = false,
+                FileTypeFilter = new[]
+                {
+                    new FilePickerFileType("Intuime experience") { Patterns = new[] { "*.intuime", "*.json" } }
+                }
+            });
+            var chosen = files.FirstOrDefault()?.TryGetLocalPath();
+            if (chosen != null)
+                pathBox.Text = chosen;
+        };
+
+        var window = new Window
+        {
+            Title = "Startup and play",
+            Width = 520,
+            SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            CanResize = false,
+            Background = Painting.Brush(Painting.Panel)
+        };
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+        buttons.Children.Add(cancel);
+        buttons.Children.Add(save);
+        var pathRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") };
+        pathRow.Children.Add(pathBox);
+        Grid.SetColumn(useOpen, 1);
+        Grid.SetColumn(browse, 2);
+        useOpen.Margin = new Thickness(8, 0, 0, 0);
+        browse.Margin = new Thickness(8, 0, 0, 0);
+        pathRow.Children.Add(useOpen);
+        pathRow.Children.Add(browse);
+        window.Content = new StackPanel
+        {
+            Margin = new Thickness(20),
+            Spacing = 12,
+            Children = { start, play, pathRow, note, buttons }
+        };
+
+        var accepted = false;
+        save.Click += (_, _) =>
+        {
+            accepted = true;
+            window.Close();
+        };
+        cancel.Click += (_, _) => window.Close();
+        await window.ShowDialog(this);
+        if (!accepted)
+            return;
+
+        settings.StartWithComputer = start.IsChecked == true;
+        settings.PlaySavedProjectOnBoot = play.IsChecked == true;
+        settings.ProjectPath = (pathBox.Text ?? "").Trim();
+        if (settings.StartWithComputer && settings.PlaySavedProjectOnBoot)
+        {
+            if (string.IsNullOrWhiteSpace(settings.ProjectPath) || !File.Exists(settings.ProjectPath))
+            {
+                if (!string.IsNullOrEmpty(_session.FilePath) && File.Exists(_session.FilePath))
+                    settings.ProjectPath = _session.FilePath;
+            }
+            if (string.IsNullOrWhiteSpace(settings.ProjectPath) || !File.Exists(settings.ProjectPath))
+            {
+                await Dialogs.Alert(this, "Save the project", "Save the project, then choose that file in Settings so Intuime can play it when the computer starts.");
+                return;
+            }
+        }
+
+        try
+        {
+            settings.Save();
+            StartupRegistration.Apply(settings);
+            StatusLabel.Text = settings.StartWithComputer
+                ? "Intuime will start when this computer starts."
+                : "Startup setting is off.";
+        }
+        catch (Exception ex)
+        {
+            await Dialogs.Alert(this, "Could not save settings", ex.Message);
+        }
+    }
+
+    private void RememberSavedProject(string path)
+    {
+        try
+        {
+            var settings = AppSettings.Load();
+            var previous = settings.ProjectPath;
+            settings.RememberProject(path);
+            settings.Save();
+            if (settings.StartWithComputer && !AppSettings.PathsMatch(previous, settings.ProjectPath))
+                StartupRegistration.Apply(settings);
+        }
+        catch (Exception)
+        {
+        }
     }
 
     private async Task NewExperience()
@@ -604,6 +797,7 @@ public partial class ComposerWindow : Window
         {
             var document = ProjectStore.Load(path);
             _session.Load(document, path, Path.GetDirectoryName(path)!, markClean: true);
+            RememberSavedProject(path);
             Fit();
         }
         catch (Exception ex)
@@ -650,6 +844,7 @@ public partial class ComposerWindow : Window
             AssetFiles.Materialize(_session.Document, _session.AssetRoot, directory);
             ProjectStore.Save(_session.Document, path);
             _session.MarkSaved(path, directory);
+            RememberSavedProject(path);
             SetStatus();
             TitleLabel.Text = _session.Document.Name;
         }
@@ -657,6 +852,12 @@ public partial class ComposerWindow : Window
         {
             await Dialogs.Alert(this, "Could not save", ex.Message);
         }
+    }
+
+    private async Task ImportPowerPoint()
+    {
+        var element = _session.AddElement(ElementKind.Presentation);
+        await AttachPresentation(element);
     }
 
     private async Task InsertKind(ElementKind kind, ElementPreset? preset)

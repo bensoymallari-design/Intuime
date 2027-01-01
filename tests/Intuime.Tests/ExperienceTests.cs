@@ -1281,6 +1281,40 @@ public class ExperienceTests
     }
 
     [Fact]
+    public void Startup_settings_round_trip_and_launch_command_quotes_paths()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "intuime-settings-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var path = Path.Combine(folder, "settings.json");
+            var settings = new AppSettings
+            {
+                StartWithComputer = true,
+                PlaySavedProjectOnBoot = true,
+                ProjectPath = Path.Combine(folder, "lobby show.intuime")
+            };
+            settings.Save(path);
+            var loaded = AppSettings.Load(path);
+            Assert.True(loaded.StartWithComputer);
+            Assert.True(loaded.PlaySavedProjectOnBoot);
+            Assert.Equal(settings.ProjectPath, loaded.ProjectPath);
+
+            Assert.True(LaunchRequest.WantsPlay(new[] { "--play", settings.ProjectPath }));
+            Assert.Equal(settings.ProjectPath, LaunchRequest.ProjectPath(new[] { "--play", settings.ProjectPath }));
+            Assert.Null(LaunchRequest.ProjectPath(new[] { "--play" }));
+            var command = LaunchRequest.Command(@"C:\Program Files\Intuime\Intuime.exe", settings.ProjectPath, true);
+            Assert.Contains("--play", command);
+            Assert.Contains("\"C:\\Program Files\\Intuime\\Intuime.exe\"", command);
+            Assert.Contains("\"", command);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
     public void Presentation_steps_forward_and_back_and_stops_at_the_ends()
     {
         var deck = ElementFactory.Create(ElementKind.Presentation, 0, 0, 0, 1);
